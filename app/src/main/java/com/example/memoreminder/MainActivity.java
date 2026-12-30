@@ -766,7 +766,7 @@ public final class MainActivity extends Activity {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF plus = new RectF();
         private float downX, downY;
-        private ChecklistItem swipedItem;
+        private ChecklistItem selectedItem;
         private ChecklistItem dragItem;
         private boolean dragging;
         private ChecklistItem dragCandidate;
@@ -812,12 +812,12 @@ public final class MainActivity extends Activity {
             paint.setStyle(Paint.Style.FILL); paint.setColor(Color.WHITE); c.drawRect(0, getHeight()-145*d, w, getHeight(), paint); drawCentered(c, "清单", w*.25f, getHeight()-63*d, 15*d, checklistAccent); drawCentered(c, "日程", w*.75f, getHeight()-63*d, 15*d, muted);
         }
         private void drawItem(Canvas c, ChecklistItem item, int globalIndex, float y, float d, float w) {
-            boolean swiped = item == swipedItem; float right = w-60*d; float cardRight = swiped ? w-150*d : right;
+            boolean swiped = item.done && item == selectedItem; c.save(); if (item == selectedItem) c.scale(1.025f, 1.025f, w / 2f, y); float right = w-60*d; float cardRight = swiped ? w-150*d : right;
             if (swiped) { paint.setStyle(Paint.Style.FILL); paint.setColor(Color.rgb(218, 92, 84)); c.drawRoundRect(new RectF(w-150*d, y-50*d, right, y+51*d), 14*d, 14*d, paint); drawBoth(c, "删除", w-105*d, y, 14*d, Color.WHITE); }
-            paint.setStyle(Paint.Style.FILL); paint.setColor(Color.WHITE); if (!item.done) paint.setShadowLayer(4*d, 0, 2*d, 0x16000000); c.drawRoundRect(new RectF(42*d, y-50*d, cardRight, y+51*d), 22*d, 22*d, paint); paint.clearShadowLayer();
+            paint.setStyle(Paint.Style.FILL); paint.setColor(Color.WHITE); if (item == selectedItem) paint.setShadowLayer(12*d, 0, 5*d, 0x44000000); else if (!item.done) paint.setShadowLayer(4*d, 0, 2*d, 0x16000000); c.drawRoundRect(new RectF(42*d, y-50*d, cardRight, y+51*d), 22*d, 22*d, paint); paint.clearShadowLayer();
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(3*d); paint.setColor(item.done ? Color.rgb(220, 223, 220) : Color.rgb(180, 187, 181)); c.drawRoundRect(new RectF(92*d, y-20*d, 132*d, y+20*d), 9*d, 9*d, paint);
             if (item.done) { paint.setStyle(Paint.Style.FILL); paint.setColor(Color.rgb(220, 223, 220)); c.drawRoundRect(new RectF(92*d, y-20*d, 132*d, y+20*d), 9*d, 9*d, paint); drawCentered(c, "✓", 112*d, y+14*d, 16*d, Color.WHITE); }
-            int color = item.done ? Color.rgb(168, 175, 169) : Color.rgb(18, 23, 19); drawVertical(c, item.title, 166*d, y, 17*d, color);
+            int color = item.done ? Color.rgb(168, 175, 169) : Color.rgb(18, 23, 19); drawVertical(c, item.title, 166*d, y, 17*d, color); c.restore();
         }
         private void drawVertical(Canvas c, String text, float x, float centerY, float size, int color) { paint.setStyle(Paint.Style.FILL); paint.setFakeBoldText(false); paint.setTextSize(size * 2.3f); paint.setColor(color); Paint.FontMetrics metrics = paint.getFontMetrics(); float baseline = centerY - (metrics.ascent + metrics.descent) / 2f; c.drawText(text, x, baseline, paint); }
         private void drawBoth(Canvas c, String text, float centerX, float centerY, float size, int color) { paint.setStyle(Paint.Style.FILL); paint.setTextSize(size * 2.3f); paint.setColor(color); Paint.FontMetrics metrics = paint.getFontMetrics(); float baseline = centerY - (metrics.ascent + metrics.descent) / 2f; c.drawText(text, centerX - paint.measureText(text) / 2f, baseline, paint); }
@@ -839,13 +839,13 @@ public final class MainActivity extends Activity {
             ChecklistGroup group = currentChecklistGroup(); int activeCount = 0; for (ChecklistItem item : group.items) if (!item.done) activeCount++;
             float listTop = 236*d;
             y += scrollOffset;
-            if (y >= listTop && y <= listTop + activeCount*123*d) { int i = (int)((y-listTop)/123*d); return findItemIndex(false, i); }
+            if (y >= listTop && y <= listTop + activeCount*123*d) { int i = (int)((y-listTop)/(123*d)); return findItemIndex(false, i); }
             float completedTop = listTop + Math.max(1, activeCount)*123*d + 48*d;
-            if (completedExpanded && y >= completedTop+75*d) { int i = (int)((y-(completedTop+75*d))/117*d); return findItemIndex(true, i); }
+            if (completedExpanded && y >= completedTop+75*d) { int i = (int)((y-(completedTop+75*d))/(117*d)); return findItemIndex(true, i); }
             return -1;
         }
         private int findItemIndex(boolean done, int ordinal) { ChecklistGroup group = currentChecklistGroup(); int n=0; for (int i=0;i<group.items.size();i++) if (group.items.get(i).done==done) { if(n++==ordinal)return i; } return -1; }
-        private void moveChecklistItem(ChecklistItem moving, ChecklistItem target) { if (moving == target || moving.done != target.done) return; ChecklistGroup group = currentChecklistGroup(); group.items.remove(moving); int targetIndex = group.items.indexOf(target); if (targetIndex < 0) group.items.add(moving); else group.items.add(targetIndex, moving); }
+        private void moveChecklistItem(ChecklistItem moving, ChecklistItem target) { if (moving == target || moving.done != target.done) return; ChecklistGroup group = currentChecklistGroup(); int from = group.items.indexOf(moving); int targetIndex = group.items.indexOf(target); if (from < 0 || targetIndex < 0) return; group.items.remove(from); group.items.add(targetIndex, moving); }
         private int ordinalOf(ChecklistItem item, boolean done) { int ordinal = 0; for (ChecklistItem candidate : currentChecklistGroup().items) { if (candidate.done == done) { if (candidate == item) return ordinal; ordinal++; } } return -1; }
         private void startReorderAnimation(ChecklistItem item, boolean done, int from, int to) {
             if (from == to) return; animItem = item; animDone = done; animFromOrdinal = from; animToOrdinal = to; animProgress = 0f;
@@ -856,32 +856,48 @@ public final class MainActivity extends Activity {
             if (event.getAction()==MotionEvent.ACTION_DOWN) {
                 downX=x; downY=y;
                 int pressed = itemAt(y, d); dragCandidate = pressed >= 0 ? currentChecklistGroup().items.get(pressed) : null; dragItem = null; dragReady = false; dragging = false;
-                if (dragCandidate != null) { dragStart = () -> { dragItem = dragCandidate; dragReady = true; }; postDelayed(dragStart, 450); }
+                if (dragCandidate != null) { dragStart = () -> { dragItem = dragCandidate; selectedItem = dragCandidate; dragReady = true; performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); invalidate(); }; postDelayed(dragStart, 450); }
                 return true;
             }
             if (event.getAction()==MotionEvent.ACTION_MOVE) {
                 if (!dragReady) {
+                    if (Math.abs(x-downX) > 20*d && dragStart != null) removeCallbacks(dragStart);
                     if (Math.abs(y-downY) > Math.abs(x-downX)) { if (dragStart != null) removeCallbacks(dragStart); scrollOffset += downY-y; downY=y; clampScroll(d); invalidate(); }
                     return true;
                 }
                 if (dragItem != null && Math.abs(y-downY) > 8*d) {
                     int targetIndex = itemAt(y, d);
-                    if (targetIndex >= 0) { ChecklistItem target = currentChecklistGroup().items.get(targetIndex); if (target != dragItem && target.done == dragItem.done) { int from = ordinalOf(dragItem, dragItem.done), to = ordinalOf(target, target.done); moveChecklistItem(dragItem, target); startReorderAnimation(dragItem, dragItem.done, from, to); dragging = true; invalidate(); } }
+                    if (targetIndex >= 0) { ChecklistItem target = currentChecklistGroup().items.get(targetIndex); if (target != dragItem && target.done == dragItem.done) { moveChecklistItem(dragItem, target); dragging = true; invalidate(); } }
                 }
                 return true;
             }
+            if (event.getAction()==MotionEvent.ACTION_CANCEL) { if (dragStart != null) removeCallbacks(dragStart); if (dragging) saveData(); if (dragItem != null && !dragItem.done) selectedItem = null; dragItem = null; dragCandidate = null; dragReady = false; dragging = false; invalidate(); return true; }
             if (event.getAction()!=MotionEvent.ACTION_UP) return true;
             if (dragStart != null) { removeCallbacks(dragStart); dragStart = null; }
-            if (dragging || dragReady) { if (dragging) saveData(); dragItem = null; dragCandidate = null; dragReady = false; dragging = false; invalidate(); return true; }
+            if (dragging || dragReady) { if (dragging) saveData(); if (dragItem != null && !dragItem.done) selectedItem = null; dragItem = null; dragCandidate = null; dragReady = false; dragging = false; invalidate(); return true; }
             dragCandidate = null;
             if (y>getHeight()-130*d) { if(x>=getWidth()/2f) showSchedule(); return true; }
             if (y < 130*d && x > getWidth()-175*d) { showChecklistMenu(); return true; }
             if (plus.contains(x,y)) { addChecklistItem(); return true; }
-            if (y>=118*d && y<=208*d) { int index=groupAt(x,d); if(index>=0){ selectedChecklistGroup=index;swipedItem=null;saveData();invalidate(); } else { float addX = Math.min(groupTabsEnd(d), getWidth()-76*d); if (x >= addX && x <= addX+66*d) addChecklistGroup(); } return true; }
+            if (y>=118*d && y<=208*d) { int index=groupAt(x,d); if(index>=0){ selectedChecklistGroup=index;selectedItem=null;saveData();invalidate(); } else { float addX = Math.min(groupTabsEnd(d), getWidth()-76*d); if (x >= addX && x <= addX+66*d) addChecklistGroup(); } return true; }
             ChecklistGroup current = currentChecklistGroup(); int completedCount = 0; for (ChecklistItem item : current.items) if (item.done) completedCount++;
             float completedTop = 236*d + Math.max(1, current.items.size()-completedCount)*123*d + 48*d;
-            if (completedCount > 0 && y+scrollOffset >= completedTop-8*d && y+scrollOffset <= completedTop+62*d) { completedExpanded = !completedExpanded; swipedItem=null; invalidate(); return true; }
-            int index=itemAt(y,d); if(index>=0) { ChecklistItem item=currentChecklistGroup().items.get(index); float dx=downX-x, dy=downY-y; if(swipedItem==item && Math.abs(dy)<24*d && x>getWidth()-180*d){confirmDeleteChecklistItem(item);return true;} if(dx>70*d && Math.abs(dy)<24*d && dx>Math.abs(dy)*1.2f){swipedItem=dragCandidate == null ? item : dragCandidate;invalidate();return true;} if(Math.abs(dx)<30*d && Math.abs(dy)<30*d){if(x<=150*d){item.done=!item.done;saveData();}swipedItem=null;invalidate();} else {swipedItem=null;invalidate();} }
+            if (completedCount > 0 && y+scrollOffset >= completedTop-8*d && y+scrollOffset <= completedTop+62*d) { completedExpanded = !completedExpanded; selectedItem=null; invalidate(); return true; }
+            int index=itemAt(y,d);
+            if(index>=0) {
+                ChecklistItem item=currentChecklistGroup().items.get(index);
+                float dx=downX-x, dy=downY-y;
+                if (Math.abs(dx)<30*d && Math.abs(dy)<30*d) {
+                    if (selectedItem==item && item.done && x>getWidth()-150*d) {
+                        confirmDeleteChecklistItem(item);
+                        return true;
+                    }
+                    if (selectedItem==item) selectedItem=null;
+                    else if (x<=150*d) { item.done=!item.done; selectedItem=null; saveData(); }
+                    else selectedItem=null;
+                    invalidate();
+                }
+            } else if (selectedItem != null) { selectedItem=null; invalidate(); }
             return true;
         }
         private int groupAt(float x,float d){float tabX=30*d;for(int i=0;i<checklistGroups.size();i++){paint.setTextSize(16*d*2.3f);float width=Math.max(128*d,paint.measureText(checklistGroups.get(i).title)+46*d);if(x>=tabX&&x<=tabX+width)return i;tabX+=width+10*d;}return -1;}
